@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<resources>
+
+    <color name="toast_blue">#3F51B5</color>
+
+    <color name="zero_gray">#9E9E9E</color>
+
+    <color name="zero_orange">#FF9800</color>
+
+    <color name="count_blue">#0000FF</color>
+
+    <color name="count_green">#00E600</color>
+
+    <color name="count_background">#FFEB3B</color>
+
+    <color name="count_text">#3F51B5</color>
+
+</resources>
+
