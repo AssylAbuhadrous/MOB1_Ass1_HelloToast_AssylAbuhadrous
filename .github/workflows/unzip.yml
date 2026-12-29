@@ -1,0 +1,66 @@
+name: Unzip archives
+on:
+  push:
+    paths:
+      - '.github/workflows/unzip.yml'
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract ZIP files
+        shell: python
+        run: |
+          import shutil, tempfile, zipfile
+          from pathlib import Path
+          for _ in range(10):
+              zips = [p for p in Path('.').rglob('*') if p.is_file() and p.suffix.lower() == '.zip' and '.git' not in p.parts]
+              if not zips:
+                  break
+              for z in zips:
+                  target = z.with_suffix('')
+                  print('Extracting', z, 'to', target)
+                  with tempfile.TemporaryDirectory() as td:
+                      tmp = Path(td)
+                      with zipfile.ZipFile(z) as archive:
+                          for m in archive.infolist():
+                              dest = (tmp / m.filename).resolve()
+                              if tmp.resolve() not in dest.parents and dest != tmp.resolve():
+                                  raise ValueError('Unsafe path in zip: ' + m.filename)
+                              archive.extract(m, tmp)
+                      entries = [p for p in tmp.iterdir() if p.name != '__MACOSX']
+                      source = entries[0] if len(entries) == 1 and entries[0].is_dir() else tmp
+                      target.mkdir(parents=True, exist_ok=True)
+                      for item in source.iterdir():
+                          if item.name == '__MACOSX':
+                              continue
+                          dest = target / item.name
+                          if dest.is_dir() and item.is_dir():
+                              shutil.copytree(item, dest, dirs_exist_ok=True)
+                          elif dest.exists() and dest.is_dir():
+                              shutil.rmtree(dest)
+                              shutil.move(str(item), str(dest))
+                          else:
+                              shutil.move(str(item), str(dest))
+                  z.unlink()
+          for p in list(Path('.').rglob('__MACOSX')):
+              shutil.rmtree(p, ignore_errors=True)
+          for p in list(Path('.').rglob('.DS_Store')):
+              p.unlink(missing_ok=True)
+          for p in list(Path('.').rglob('.git')):
+              if p.parent != Path('.'):
+                  shutil.rmtree(p, ignore_errors=True) if p.is_dir() else p.unlink(missing_ok=True)
+      - name: Commit extracted files
+        run: |
+          rm -f .github/workflows/unzip.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Unzip archives and remove ZIP files"
+            git push
+          fi
